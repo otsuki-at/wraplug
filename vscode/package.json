@@ -1,0 +1,52 @@
+{
+  "name": "wraplug",
+  "displayName": "Wraplug",
+  "description": "日本語文章の折り返し整形",
+  "version": "0.1.0",
+  "publisher": "wraplug",
+  "type": "module",
+  "main": "./dist/extension.cjs",
+  "engines": {
+    "vscode": "^1.74.0"
+  },
+  "categories": ["Formatters"],
+  "scripts": {
+    "build": "esbuild src/extension.js --bundle --platform=node --format=cjs --external:vscode --outfile=dist/extension.cjs",
+    "package": "npm run build && vsce package --no-dependencies --allow-missing-repository --skip-license"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "@vscode/vsce": "^3.0.0"
+  },
+  "contributes": {
+    "commands": [
+      { "command": "wraplug.formatSelection", "title": "Wraplug: Format Selection" },
+      { "command": "wraplug.formatDocument", "title": "Wraplug: Format Document" }
+    ],
+    "keybindings": [
+      {
+        "command": "wraplug.formatSelection",
+        "key": "ctrl+alt+l",
+        "mac": "cmd+alt+l",
+        "when": "editorTextFocus"
+      },
+      {
+        "command": "wraplug.formatDocument",
+        "key": "ctrl+alt+w",
+        "mac": "cmd+alt+w",
+        "when": "editorTextFocus"
+      }
+    ],
+    "configuration": {
+      "title": "Wraplug",
+      "properties": {
+        "wraplug.lineLength": {
+          "type": "integer",
+          "default": 70,
+          "minimum": 1,
+          "description": "折り返し幅(半角を1、全角を2として数えた表示幅)"
+        }
+      }
+    }
+  }
+}
