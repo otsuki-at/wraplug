@@ -100,10 +100,34 @@ describe("英単語の扱い", () => {
     });
 });
 
-describe("禁則を守れない場合", () => {
-    test("1項目しか置けない行では禁則違反を許容する", () => {
-        assert.equal(formatDocument("あ」", opt(2)), "あ\n」");
-        assert.equal(formatDocument("あ「い", opt(2)), "あ\n「\nい");
+describe("追い出しで解決できない場合は、幅を超えても禁則を優先する", () => {
+    test("閉じ括弧が行頭に来る場合は行を伸ばす", () => {
+        assert.equal(formatDocument("あ」", opt(2)), "あ」");
+    });
+
+    test("開き括弧が行末に来る場合は行を伸ばす", () => {
+        assert.equal(formatDocument("あ「い", opt(2)), "あ\n「い");
+    });
+
+    test("幅より長い括弧付きの語は分割しない", () => {
+        assert.equal(formatDocument("(averylongword)", opt(5)), "(averylongword)");
+    });
+});
+
+describe("語の先頭・末尾の括弧", () => {
+    test("先頭の閉じ括弧は語から切り離され、行頭に来ない", () => {
+        assert.equal(formatDocument("あああああ}helloworld", opt(10)), "ああああ\nあ}\nhelloworld");
+        assert.equal(formatDocument("あいうえお)abc", opt(10)), "あいうえ\nお)abc");
+    });
+
+    test("関数呼び出し風の main( は語と括弧の間で折り返さず、行末にも来ない", () => {
+        assert.equal(formatDocument("あいmain(日本語)", opt(10)), "あい\nmain(日本\n語)");
+        assert.equal(formatDocument("foo(日", opt(5)), "foo(日");
+        assert.equal(formatDocument("call main(argc) now", opt(10)), "call\nmain(argc)\nnow");
+    });
+
+    test("括弧で囲まれた語は途中で折り返さない", () => {
+        assert.equal(formatDocument("あい(abc)う", opt(6)), "あい\n(abc)\nう");
     });
 });
 

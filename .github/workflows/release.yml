@@ -1,0 +1,125 @@
+name: Build
+
+# 動作の切り替え:
+# - Actions 画面の「Run workflow」:
+#     「リリースを作成する」がオフ → テストと .vsix のビルドのみ(リリースは作らない)
+#     「リリースを作成する」がオン → 同じビルドのあと、指定したタグでタグとリリースを作成し、.vsix を添付する
+# - dev / main への push、プルリクエスト: テストと .vsix のビルドのみ
+# - v0.2.0 のようなタグの push(ブラウザの「Draft a new release」やコマンドで作ったタグ):
+#     同じビルドのあと、リリースを作成(または既存のリリースに添付)して .vsix を添付する
+on:
+  push:
+    branches: [main, dev]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: リリースを作成する(オフならビルドのテストのみ)
+        type: boolean
+        default: false
+      tag:
+        description: タグ名(例 v0.2.0)。リリース作成がオンのときは必須。オフのときは、指定すればそのバージョンでビルドする
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: vscode/package-lock.json
+
+      - name: Test
+        run: npm test
+
+      - name: Decide version
+        id: version
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          INPUT_RELEASE: ${{ inputs.release }}
+        run: |
+          tag=""
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            tag="$GITHUB_REF_NAME"
+          elif [[ -n "$INPUT_TAG" ]]; then
+            tag="$INPUT_TAG"
+          fi
+
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" && "$INPUT_RELEASE" == "true" && -z "$tag" ]]; then
+            echo "::error::リリースを作成する場合は、タグ名(例 v0.2.0)を指定してください"
+            exit 1
+          fi
+
+          if [[ -n "$tag" ]]; then
+            if ! [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "::error::タグ名は v0.2.0 のように vX.Y.Z の形式にしてください: $tag"
+              exit 1
+            fi
+            version="${tag#v}"
+          else
+            version="$(node -p "require('./vscode/package.json').version")"
+          fi
+
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Install dependencies
+        working-directory: vscode
+        run: npm ci
+
+      - name: Build .vsix
+        working-directory: vscode
+        run: npm run package -- "${{ steps.version.outputs.version }}" --no-git-tag-version --no-update-package-json
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wraplug-vsix
+          path: vscode/*.vsix
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    needs: build
+    if: (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) || (github.event_name == 'workflow_dispatch' && inputs.release)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: wraplug-vsix
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.build.outputs.tag }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
+            # 実行したブランチの最新コミットにタグを付けて、リリースを作る
+            if gh api "repos/${GH_REPO}/git/ref/tags/${TAG}" >/dev/null 2>&1; then
+              echo "::error::タグ $TAG はすでに存在します。別のタグ名を指定してください"
+              exit 1
+            fi
+            gh release create "$TAG" ./*.vsix \
+              --title "$TAG" --generate-notes --target "$GITHUB_SHA"
+          elif gh release view "$TAG" >/dev/null 2>&1; then
+            # ブラウザの「Draft a new release」で作られたリリースに添付する
+            gh release upload "$TAG" ./*.vsix --clobber
+          else
+            # タグだけが push された場合は、リリースも作る
+            gh release create "$TAG" ./*.vsix \
+              --title "$TAG" --generate-notes --verify-tag
+          fi
