@@ -9,8 +9,8 @@
 
 | コマンド | 動作 | ショートカット(Windows/Linux) | ショートカット(macOS) |
 |---|---|---|---|
-| `Wraplug: Format Selection` | 選択範囲を一つの文章として改行を結合してから折り返す | `Ctrl+Alt+W` | `Cmd+Alt+W` |
-| `Wraplug: Format Document` | 既存の改行を維持してファイル全体の各行を折り返す | `Ctrl+Alt+Shift+W` | `Cmd+Alt+Shift+W` |
+| `Wraplug: Format Selection` | 選択範囲を一つの文章として改行を結合してから折り返す | `Ctrl+Alt+L` | `Cmd+Alt+L` |
+| `Wraplug: Format Document` | 既存の改行を維持してファイル全体の各行を折り返す | `Ctrl+Alt+W` | `Cmd+Alt+W` |
 
 - `Format Selection` で何も選択していない場合は通知が表示され，何も変更されません
 - 複数の範囲を選択している場合は，それぞれを独立して整形します
@@ -22,7 +22,7 @@
 
 ```json
 [
-  { "key": "ctrl+alt+w", "command": "-wraplug.formatSelection" },
+  { "key": "ctrl+alt+l", "command": "-wraplug.formatSelection" },
   {
     "key": "ctrl+alt+j",
     "command": "wraplug.formatSelection",
@@ -41,7 +41,7 @@
 変更は，次にコマンドを実行したときから反映されます(再起動は不要です)．
 
 ```json
-"wraplug.lineLength": 30
+"wraplug.lineLength": 70
 ```
 
 ## ビルドとインストール
